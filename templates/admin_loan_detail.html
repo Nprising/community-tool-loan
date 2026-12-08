@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}借用明细 JY{{ "%06d"|format(loan.id) }} · 邻里工具借还站{% endblock %}
+{% block content %}
+<section class="detail-hero">
+    <div class="container">
+        <a href="/admin/loans" class="back-link light"><i class="bi bi-arrow-left"></i> 返回借用管理</a>
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-4 mt-3">
+            <div>
+                <div class="eyebrow light">LOAN DETAIL</div>
+                <h1>JY{{ "%06d"|format(loan.id) }}</h1>
+                <p>{{ loan.item_name_snapshot }} · {{ loan.borrower_name }} · {{ loan.requested_quantity }} 件</p>
+            </div>
+            <span class="status-badge status-{{ loan.effective_status }} status-badge-lg">
+                {{ loan.effective_status|status_label }}
+            </span>
+        </div>
+    </div>
+</section>
+
+<section class="detail-content">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="content-card">
+                    <div class="content-card-head">
+                        <div><div class="eyebrow">DETAILS</div><h2>借用详情</h2></div>
+                    </div>
+                    <div class="detail-grid">
+                        <div><span>物品名称</span><strong>{{ loan.item_name_snapshot }}</strong></div>
+                        <div><span>登记数量</span><strong>{{ loan.requested_quantity }} 件</strong></div>
+                        <div><span>居民姓名</span><strong>{{ loan.borrower_name }}</strong></div>
+                        <div><span>联系电话</span><strong>{{ loan.phone }}</strong></div>
+                        <div><span>押金快照</span><strong>{{ loan.deposit_cents_snapshot|money }}</strong></div>
+                        <div><span>审核规则快照</span><strong>{% if loan.status == "pending" or loan.borrowed_at %}以记录为准{% else %}—{% endif %}</strong></div>
+                        <div><span>申请时间</span><strong>{{ loan.created_at|local_datetime }}</strong></div>
+                        <div><span>预计归还</span><strong class="{% if loan.effective_status == 'overdue' %}text-danger{% endif %}">{{ loan.expected_return_at|local_datetime }}</strong></div>
+                        <div><span>实际借出</span><strong>{{ loan.borrowed_at|local_datetime }}</strong></div>
+                        <div><span>实际归还</span><strong>{{ loan.returned_at|local_datetime }}</strong></div>
+                        {% if loan.rejection_reason %}
+                        <div class="grid-span-2"><span>驳回原因</span><strong>{{ loan.rejection_reason }}</strong></div>
+                        {% endif %}
+                    </div>
+                    {% if loan.effective_status == "overdue" %}
+                    <div class="notice-panel notice-panel-danger mt-4">
+                        <i class="bi bi-alarm"></i>
+                        <div><strong>该记录已逾期</strong><p>预计归还时间已经过去，归还后库存会自动恢复。</p></div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="content-card mt-4">
+                    <div class="content-card-head">
+                        <div><div class="eyebrow">TIMELINE</div><h2>流转记录</h2></div>
+                    </div>
+                    <div class="timeline">
+                        {% for event in loan.events %}
+                        <div class="timeline-item">
+                            <span class="timeline-dot"></span>
+                            <div>
+                                <strong>{{ event.to_status|status_label }}</strong>
+                                <p>{{ event.note or "状态更新" }}</p>
+                                <time>{{ event.created_at|local_datetime }}</time>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="action-panel sticky-lg-top">
+                    <div class="eyebrow">ACTIONS</div>
+                    <h2>处理此记录</h2>
+                    {% if loan.status == "pending" %}
+                    <p>通过后正式计入在借数量；驳回会立即释放预留库存。</p>
+                    <form method="post" action="/admin/loans/{{ loan.id }}/approve" class="d-grid mb-3">
+                        <input type="hidden" name="next" value="{{ current_path }}">
+                        <button class="btn btn-brand btn-lg" type="submit">
+                            <i class="bi bi-check2-circle me-1"></i>审核通过
+                        </button>
+                    </form>
+                    <form method="post" action="/admin/loans/{{ loan.id }}/reject">
+                        <input type="hidden" name="next" value="{{ current_path }}">
+                        <label for="rejection_reason" class="form-label">驳回原因（可选）</label>
+                        <textarea id="rejection_reason" name="rejection_reason" class="form-control"
+                                  rows="3" maxlength="300" placeholder="便于居民了解原因"></textarea>
+                        <button class="btn btn-outline-danger w-100 mt-3" type="submit">驳回申请</button>
+                    </form>
+                    {% elif loan.status == "approved" %}
+                    <p>收到实物并核验无误后登记归还，库存会立即恢复。</p>
+                    <form method="post" action="/admin/loans/{{ loan.id }}/return" class="d-grid">
+                        <input type="hidden" name="next" value="{{ current_path }}">
+                        <button class="btn {% if loan.effective_status == 'overdue' %}btn-danger{% else %}btn-brand{% endif %} btn-lg"
+                                type="submit">
+                            <i class="bi bi-arrow-return-left me-1"></i>登记已归还
+                        </button>
+                    </form>
+                    {% else %}
+                    <p>此记录已完成，无需继续处理。历史信息将长期保留。</p>
+                    <a href="/admin/loans" class="btn btn-outline-brand w-100">返回列表</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+

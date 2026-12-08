@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+community_tools.db
+community_tools.db-shm
+community_tools.db-wal
+*.sqlite3
+

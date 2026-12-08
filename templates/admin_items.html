@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}物品管理 · 邻里工具借还站{% endblock %}
+{% block content %}
+<section class="admin-hero">
+    <div class="container">
+        <div class="row align-items-end g-4">
+            <div class="col-lg-7">
+                <div class="eyebrow light">ADMIN · INVENTORY</div>
+                <h1>物品与库存</h1>
+                <p>录入共享物品、调整库存与审核规则。停用不会删除任何借用历史。</p>
+            </div>
+            <div class="col-lg-5 text-lg-end">
+                <a href="/admin/loans" class="btn btn-light btn-lg">
+                    前往借用管理 <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="admin-content">
+    <div class="container">
+        <div class="content-card create-item-card">
+            <div class="content-card-head">
+                <div>
+                    <div class="eyebrow">NEW ITEM</div>
+                    <h2>录入新物品</h2>
+                </div>
+                <span class="head-note"><i class="bi bi-shield-check"></i> 初始启用</span>
+            </div>
+            <form method="post" action="/admin/items">
+                <div class="row g-3 align-items-end">
+                    <div class="col-lg-4">
+                        <label class="form-label" for="new-name">物品名称</label>
+                        <input class="form-control" id="new-name" name="name" maxlength="80"
+                               placeholder="例如：冲击电钻" required>
+                    </div>
+                    <div class="col-sm-4 col-lg-2">
+                        <label class="form-label" for="new-quantity">数量</label>
+                        <input class="form-control" id="new-quantity" name="quantity"
+                               type="number" min="1" value="1" required>
+                    </div>
+                    <div class="col-sm-4 col-lg-2">
+                        <label class="form-label" for="new-deposit">押金（元）</label>
+                        <input class="form-control" id="new-deposit" name="deposit"
+                               type="number" min="0" step="0.01" value="0" required>
+                    </div>
+                    <div class="col-sm-4 col-lg-2">
+                        <label class="form-label d-block">借用规则</label>
+                        <label class="review-toggle">
+                            <input type="checkbox" name="requires_review" value="1" checked>
+                            <span>需要审核</span>
+                        </label>
+                    </div>
+                    <div class="col-lg-2 d-grid">
+                        <button class="btn btn-brand" type="submit">
+                            <i class="bi bi-plus-lg me-1"></i>录入物品
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div class="content-card mt-4">
+            <div class="content-card-head">
+                <div>
+                    <div class="eyebrow">INVENTORY</div>
+                    <h2>全部物品 <span class="title-count">{{ items|length }}</span></h2>
+                </div>
+                <span class="head-note"><i class="bi bi-arrow-repeat"></i> 实时库存</span>
+            </div>
+            {% if items %}
+            <div class="table-responsive">
+                <table class="table app-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>物品</th>
+                            <th>总量</th>
+                            <th>在借 / 待审核占用</th>
+                            <th>可借</th>
+                            <th>押金</th>
+                            <th>审核规则</th>
+                            <th>状态</th>
+                            <th class="text-end">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr class="{% if not item.active %}row-muted{% endif %}">
+                            <td>
+                                <div class="table-primary-text">{{ item.name }}</div>
+                                <div class="table-secondary-text">编号 IT{{ "%04d"|format(item.id) }}</div>
+                            </td>
+                            <td>{{ item.quantity }}</td>
+                            <td>{{ item.borrowed_quantity }} / {{ item.quantity - item.available_quantity - item.borrowed_quantity }}</td>
+                            <td>
+                                <strong class="{% if item.available_quantity == 0 %}text-danger{% else %}text-success{% endif %}">
+                                    {{ item.available_quantity }}
+                                </strong>
+                            </td>
+                            <td>{{ item.deposit_cents|money }}</td>
+                            <td>{% if item.requires_review %}<span class="soft-badge badge-blue">需审核</span>{% else %}<span class="soft-badge badge-neutral">免审核</span>{% endif %}</td>
+                            <td>
+                                {% if item.active %}
+                                <span class="soft-badge badge-green"><i class="bi bi-circle-fill"></i> 启用</span>
+                                {% else %}
+                                <span class="soft-badge badge-gray"><i class="bi bi-slash-circle"></i> 已停用</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <button class="btn btn-sm btn-quiet" type="button"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#edit-item-{{ item.id }}"
+                                        aria-expanded="false">
+                                    编辑
+                                </button>
+                                <form method="post" action="/admin/items/{{ item.id }}/toggle" class="d-inline">
+                                    <input type="hidden" name="active" value="{{ 0 if item.active else 1 }}">
+                                    <button class="btn btn-sm {% if item.active %}btn-outline-danger-subtle{% else %}btn-outline-success-subtle{% endif %}"
+                                            type="submit">
+                                        {{ "停用" if item.active else "启用" }}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr class="edit-row">
+                            <td colspan="8">
+                                <div class="collapse" id="edit-item-{{ item.id }}">
+                                    <form method="post" action="/admin/items/{{ item.id }}/edit"
+                                          class="inline-edit-form">
+                                        <div class="row g-3 align-items-end">
+                                            <div class="col-lg-4">
+                                                <label class="form-label">物品名称</label>
+                                                <input class="form-control" name="name"
+                                                       value="{{ item.name }}" maxlength="80" required>
+                                            </div>
+                                            <div class="col-sm-4 col-lg-2">
+                                                <label class="form-label">数量</label>
+                                                <input class="form-control" name="quantity"
+                                                       type="number" min="1"
+                                                       value="{{ item.quantity }}" required>
+                                            </div>
+                                            <div class="col-sm-4 col-lg-2">
+                                                <label class="form-label">押金（元）</label>
+                                                <input class="form-control" name="deposit"
+                                                       type="number" min="0" step="0.01"
+                                                       value="{{ '%.2f'|format(item.deposit_cents / 100) }}" required>
+                                            </div>
+                                            <div class="col-sm-4 col-lg-2">
+                                                <label class="review-toggle">
+                                                    <input type="checkbox" name="requires_review" value="1"
+                                                           {% if item.requires_review %}checked{% endif %}>
+                                                    <span>需要审核</span>
+                                                </label>
+                                            </div>
+                                            <div class="col-lg-2 d-grid">
+                                                <button class="btn btn-brand" type="submit">保存修改</button>
+                                            </div>
+                                        </div>
+                                        <p class="form-hint mt-2 mb-0">
+                                            历史借用记录保留物品与押金快照；修改物品资料不会改动旧记录。
+                                        </p>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state compact">
+                <i class="bi bi-box-seam"></i>
+                <h3>还没有物品</h3>
+                <p>使用上方表单录入第一件共享工具。</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}
+

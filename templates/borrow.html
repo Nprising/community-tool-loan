@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}申请借用 {{ item.name }} · 邻里工具借还站{% endblock %}
+{% block content %}
+<section class="form-hero">
+    <div class="container">
+        <a href="/" class="back-link"><i class="bi bi-arrow-left"></i> 返回工具列表</a>
+        <div class="row g-4 align-items-center mt-1">
+            <div class="col-lg-7">
+                <div class="eyebrow">BORROW REQUEST</div>
+                <h1>申请借用<br>{{ item.name }}</h1>
+                <p>请确认联系方式与归还时间。时间按北京时间填写，提交后会安全地转换为 UTC 保存。</p>
+            </div>
+            <div class="col-lg-5">
+                <div class="borrow-summary-card">
+                    <div class="summary-row"><span>物品名称</span><strong>{{ item.name }}</strong></div>
+                    <div class="summary-row"><span>当前可借</span><strong>{{ item.available_quantity }} 件</strong></div>
+                    <div class="summary-row"><span>单件押金</span><strong>{{ item.deposit_cents|money }}</strong></div>
+                    <div class="summary-row"><span>审核方式</span>
+                        <strong>{% if item.requires_review %}管理员审核{% else %}免审核{% endif %}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="form-section">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-xl-9">
+                {% if not item.active %}
+                <div class="notice-panel notice-panel-danger">
+                    <i class="bi bi-slash-circle"></i>
+                    <div><strong>该物品已停用</strong><p>仍可查看物品资料，但不再接受新的借用申请。</p></div>
+                </div>
+                {% elif item.available_quantity <= 0 %}
+                <div class="notice-panel notice-panel-warning">
+                    <i class="bi bi-hourglass"></i>
+                    <div><strong>当前库存已被借完</strong><p>待审核和已借出的数量均已计入占用，请稍后再来。</p></div>
+                </div>
+                {% endif %}
+
+                <form method="post" action="/loans" class="borrow-form" {% if not item.active or item.available_quantity <= 0 %}aria-disabled="true"{% endif %}>
+                    <input type="hidden" name="item_id" value="{{ item.id }}">
+                    <div class="form-section-header">
+                        <span class="step-number">01</span>
+                        <div><h2>借用人与数量</h2><p>填写真实信息，方便管理员核对与联系。</p></div>
+                    </div>
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <label for="borrower_name" class="form-label">居民姓名 <em>*</em></label>
+                            <input id="borrower_name" name="borrower_name" type="text"
+                                   class="form-control" maxlength="50" required
+                                   placeholder="例如：王阿姨" autocomplete="name"
+                                   {% if not item.active or item.available_quantity <= 0 %}disabled{% endif %}>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="phone" class="form-label">联系电话 <em>*</em></label>
+                            <input id="phone" name="phone" type="tel"
+                                   class="form-control" maxlength="30" required
+                                   pattern="[0-9+\-\s]{5,30}" placeholder="例如：138 0000 0000"
+                                   autocomplete="tel"
+                                   {% if not item.active or item.available_quantity <= 0 %}disabled{% endif %}>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="quantity" class="form-label">借用数量 <em>*</em></label>
+                            <div class="input-group">
+                                <input id="quantity" name="quantity" type="number"
+                                       class="form-control" min="1"
+                                       max="{{ item.available_quantity }}" value="1" required
+                                       {% if not item.active or item.available_quantity <= 0 %}disabled{% endif %}>
+                                <span class="input-group-text">件</span>
+                            </div>
+                            <div class="form-text">最多可借 {{ item.available_quantity }} 件</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">预估押金</label>
+                            <div class="deposit-readout" id="depositReadout">{{ item.deposit_cents|money }}</div>
+                            <div class="form-text">按单件押金 × 借用数量估算</div>
+                        </div>
+                    </div>
+
+                    <div class="form-divider"></div>
+                    <div class="form-section-header">
+                        <span class="step-number">02</span>
+                        <div><h2>预计归还时间</h2><p>请留出充足使用时间，逾期记录会在管理台标红。</p></div>
+                    </div>
+                    <div class="row g-4">
+                        <div class="col-md-7">
+                            <label for="expected_return_at" class="form-label">预计归还（北京时间） <em>*</em></label>
+                            <input id="expected_return_at" name="expected_return_at"
+                                   type="datetime-local" class="form-control"
+                                   min="{{ min_datetime }}" required
+                                   {% if not item.active or item.available_quantity <= 0 %}disabled{% endif %}>
+                        </div>
+                        <div class="col-md-5 d-flex align-items-end">
+                            <div class="utc-hint">
+                                <i class="bi bi-globe2"></i>
+                                <span>提交后以 UTC 存储<br><small id="utcPreview">选择时间后显示</small></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-submit-row">
+                        <label class="commitment-check">
+                            <input type="checkbox" required
+                                   {% if not item.active or item.available_quantity <= 0 %}disabled{% endif %}>
+                            <span>我承诺妥善使用，并按登记时间归还。</span>
+                        </label>
+                        <button type="submit" class="btn btn-brand btn-lg"
+                                {% if not item.active or item.available_quantity <= 0 %}disabled{% endif %}>
+                            提交借用申请 <i class="bi bi-arrow-right ms-1"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+    const quantity = document.getElementById("quantity");
+    const unitCents = {{ item.deposit_cents }};
+    const readout = document.getElementById("depositReadout");
+    if (quantity && readout) {
+        quantity.addEventListener("input", () => {
+            const total = Math.max(0, Number(quantity.value || 0)) * unitCents / 100;
+            readout.textContent = "¥" + total.toFixed(2);
+        });
+    }
+
+    const expected = document.getElementById("expected_return_at");
+    const preview = document.getElementById("utcPreview");
+    if (expected && preview) {
+        expected.addEventListener("change", () => {
+            if (!expected.value) return;
+            const date = new Date(expected.value + "+08:00");
+            if (!Number.isNaN(date.getTime())) {
+                preview.textContent = date.toISOString().replace(".000Z", "Z");
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}
+

@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}借用管理 · 邻里工具借还站{% endblock %}
+{% block content %}
+<section class="admin-hero">
+    <div class="container">
+        <div class="row align-items-end g-4">
+            <div class="col-lg-7">
+                <div class="eyebrow light">ADMIN · LOANS</div>
+                <h1>借用与归还</h1>
+                <p>审核申请、办理归还、查询全部历史记录。逾期记录会自动标红。</p>
+            </div>
+            <div class="col-lg-5 text-lg-end">
+                <a href="/admin/items" class="btn btn-light btn-lg me-2">
+                    <i class="bi bi-box-seam me-1"></i>物品管理
+                </a>
+                <a href="{{ export_url }}" class="btn btn-outline-light btn-lg">
+                    <i class="bi bi-download me-1"></i>导出 CSV
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="admin-content">
+    <div class="container">
+        <div class="status-tabs">
+            {% for key, label in STATUS_FILTERS %}
+            <a class="status-tab {% if status == key %}active{% endif %}" href="{{ filter_url(key) }}">
+                {{ label }}
+                <span>{{ status_counts[key] }}</span>
+            </a>
+            {% endfor %}
+        </div>
+
+        <div class="content-card">
+            <div class="loan-toolbar">
+                <form method="get" action="/admin/loans" class="search-form">
+                    <input type="hidden" name="status" value="{{ status }}">
+                    <i class="bi bi-search"></i>
+                    <input name="q" value="{{ q }}" maxlength="100"
+                           placeholder="搜索姓名、电话或物品">
+                    {% if q %}
+                    <a href="/admin/loans?status={{ status }}" class="search-clear" aria-label="清除搜索">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                    {% endif %}
+                    <button type="submit" class="btn btn-brand">搜索</button>
+                </form>
+                <div class="result-count">共 <strong>{{ total }}</strong> 条记录</div>
+            </div>
+
+            {% if items %}
+            <div class="table-responsive">
+                <table class="table app-table loan-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>登记编号</th>
+                            <th>物品 / 数量</th>
+                            <th>借用居民</th>
+                            <th>预计归还</th>
+                            <th>状态</th>
+                            <th class="text-end">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for loan in items %}
+                        <tr class="{% if loan.effective_status == 'overdue' %}row-overdue{% endif %}">
+                            <td>
+                                <a class="loan-id" href="/admin/loans/{{ loan.id }}">JY{{ "%06d"|format(loan.id) }}</a>
+                                <div class="table-secondary-text">{{ loan.created_at|local_datetime }}</div>
+                            </td>
+                            <td>
+                                <div class="table-primary-text">{{ loan.item_name_snapshot }}</div>
+                                <div class="table-secondary-text">{{ loan.requested_quantity }} 件</div>
+                            </td>
+                            <td>
+                                <div class="table-primary-text">{{ loan.borrower_name }}</div>
+                                <div class="table-secondary-text">{{ loan.phone }}</div>
+                            </td>
+                            <td>
+                                <div class="{% if loan.effective_status == 'overdue' %}due-overdue{% endif %}">
+                                    {{ loan.expected_return_at|local_datetime }}
+                                </div>
+                                {% if loan.effective_status == "overdue" %}
+                                <div class="table-secondary-text text-danger">已超过预计时间</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="status-badge status-{{ loan.effective_status }}">
+                                    {{ loan.effective_status|status_label }}
+                                </span>
+                            </td>
+                            <td class="text-end table-actions">
+                                {% if loan.status == "pending" %}
+                                <form method="post" action="/admin/loans/{{ loan.id }}/approve">
+                                    <input type="hidden" name="next" value="{{ current_path }}">
+                                    <button class="btn btn-sm btn-success-subtle" type="submit">通过</button>
+                                </form>
+                                {% elif loan.status == "approved" and loan.effective_status != "overdue" %}
+                                <form method="post" action="/admin/loans/{{ loan.id }}/return">
+                                    <input type="hidden" name="next" value="{{ current_path }}">
+                                    <button class="btn btn-sm btn-outline-success-subtle" type="submit">归还</button>
+                                </form>
+                                {% elif loan.effective_status == "overdue" %}
+                                <form method="post" action="/admin/loans/{{ loan.id }}/return">
+                                    <input type="hidden" name="next" value="{{ current_path }}">
+                                    <button class="btn btn-sm btn-danger-subtle" type="submit">登记归还</button>
+                                </form>
+                                {% endif %}
+                                <a class="btn btn-sm btn-quiet" href="/admin/loans/{{ loan.id }}">明细</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="pagination-row">
+                <span>第 {{ page }} / {{ pages }} 页</span>
+                <div class="d-flex gap-2">
+                    {% if page > 1 %}
+                    <a class="btn btn-sm btn-page" href="{{ page_url(page - 1) }}">
+                        <i class="bi bi-chevron-left"></i> 上一页
+                    </a>
+                    {% else %}
+                    <button class="btn btn-sm btn-page" disabled><i class="bi bi-chevron-left"></i> 上一页</button>
+                    {% endif %}
+                    {% if page < pages %}
+                    <a class="btn btn-sm btn-page" href="{{ page_url(page + 1) }}">
+                        下一页 <i class="bi bi-chevron-right"></i>
+                    </a>
+                    {% else %}
+                    <button class="btn btn-sm btn-page" disabled>下一页 <i class="bi bi-chevron-right"></i></button>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div class="empty-state compact">
+                <i class="bi bi-search"></i>
+                <h3>没有匹配的借用记录</h3>
+                <p>可以调整搜索词或切换状态筛选。</p>
+                <a href="/admin/loans" class="btn btn-outline-brand">清除筛选</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}
+

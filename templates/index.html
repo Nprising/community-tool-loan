@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}可借物品 · 邻里工具借还站{% endblock %}
+{% block content %}
+<section class="hero-section">
+    <div class="container">
+        <div class="row align-items-end g-4">
+            <div class="col-lg-7">
+                <div class="hero-kicker"><i class="bi bi-house-heart me-2"></i>社区共享计划</div>
+                <h1>家里的工具，<br><span>成为邻里的好帮手。</span></h1>
+                <p class="hero-copy">
+                    少买一件，多帮一次。选择需要的工具，填写联系方式与归还时间，
+                    经管理员确认后即可取用。
+                </p>
+            </div>
+            <div class="col-lg-5">
+                <div class="hero-note">
+                    <i class="bi bi-info-circle"></i>
+                    <div>
+                        <strong>借用小提示</strong>
+                        <p>待审核申请也会暂时占用库存。审核通过后才正式计入在借数量。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="stats-section">
+    <div class="container">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="stat-icon stat-icon-green"><i class="bi bi-box-seam"></i></div>
+                    <div>
+                        <div class="stat-label">在借数量</div>
+                        <div class="stat-number">{{ stats.in_borrow }}<span> 件</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="stat-icon stat-icon-amber"><i class="bi bi-hourglass-split"></i></div>
+                    <div>
+                        <div class="stat-label">待审核申请</div>
+                        <div class="stat-number">{{ stats.pending }}<span> 单</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card {% if stats.overdue %}stat-card-danger{% endif %}">
+                    <div class="stat-icon stat-icon-red"><i class="bi bi-alarm"></i></div>
+                    <div>
+                        <div class="stat-label">逾期记录</div>
+                        <div class="stat-number {% if stats.overdue %}text-danger{% endif %}">
+                            {{ stats.overdue }}<span> 单</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="catalog-section">
+    <div class="container">
+        <div class="section-heading">
+            <div>
+                <div class="eyebrow">AVAILABLE NOW</div>
+                <h2>当前可借工具</h2>
+            </div>
+            <div class="availability-legend">
+                <span><i class="legend-dot dot-green"></i>有库存</span>
+                <span><i class="legend-dot dot-gray"></i>暂不可借</span>
+            </div>
+        </div>
+
+        {% if items %}
+        <div class="row g-4">
+            {% for item in items %}
+            <div class="col-md-6 col-xl-4">
+                <article class="item-card h-100">
+                    <div class="item-card-top">
+                        <span class="item-tool-icon">
+                            {% if "钻" in item.name %}<i class="bi bi-tools"></i>
+                            {% elif "梯" in item.name %}<i class="bi bi-ladder"></i>
+                            {% elif "投影" in item.name %}<i class="bi bi-projector"></i>
+                            {% else %}<i class="bi bi-box"></i>{% endif %}
+                        </span>
+                        {% if item.available_quantity > 0 %}
+                        <span class="stock-pill stock-pill-ok">
+                            可借 {{ item.available_quantity }} 件
+                        </span>
+                        {% else %}
+                        <span class="stock-pill stock-pill-empty">已借完</span>
+                        {% endif %}
+                    </div>
+                    <h3>{{ item.name }}</h3>
+                    <p class="item-meta">
+                        共 {{ item.quantity }} 件
+                        <span></span>
+                        押金 {{ item.deposit_cents|money }}
+                    </p>
+                    <div class="item-rule">
+                        {% if item.requires_review %}
+                        <i class="bi bi-person-check"></i> 需管理员审核
+                        {% else %}
+                        <i class="bi bi-lightning-charge"></i> 免审核，提交即借出
+                        {% endif %}
+                    </div>
+                    <div class="item-card-footer">
+                        <div>
+                            <span class="small-label">实时可借</span>
+                            <strong>{{ item.available_quantity }} <small>/ {{ item.quantity }}</small></strong>
+                        </div>
+                        {% if item.available_quantity > 0 %}
+                        <a class="btn btn-brand" href="/borrow/{{ item.id }}">
+                            申请借用 <i class="bi bi-arrow-up-right ms-1"></i>
+                        </a>
+                        {% else %}
+                        <button class="btn btn-disabled" disabled>暂无可借</button>
+                        {% endif %}
+                    </div>
+                </article>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="bi bi-inboxes"></i>
+            <h3>暂时没有可借物品</h3>
+            <p>管理员录入并启用物品后，会显示在这里。</p>
+            <a href="/admin/items" class="btn btn-brand">去录入物品</a>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+

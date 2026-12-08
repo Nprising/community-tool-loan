@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}申请已提交 · 邻里工具借还站{% endblock %}
+{% block content %}
+<section class="success-section">
+    <div class="container">
+        <div class="success-card">
+            <div class="success-icon"><i class="bi bi-check-lg"></i></div>
+            {% if loan.effective_status == "pending" %}
+            <div class="eyebrow">REQUEST RECEIVED</div>
+            <h1>申请已提交，等待审核</h1>
+            <p>库存已为这单暂时保留。管理员审核通过后，物品才正式转为已借出。</p>
+            {% else %}
+            <div class="eyebrow">BORROWED</div>
+            <h1>登记成功，物品已借出</h1>
+            <p>该物品无需审核。请在预计归还时间前将物品送回。</p>
+            {% endif %}
+
+            <div class="receipt">
+                <div class="receipt-head">
+                    <span>借用凭证</span>
+                    <strong>JY{{ "%06d"|format(loan.id) }}</strong>
+                </div>
+                <div class="receipt-grid">
+                    <div><span>物品</span><strong>{{ loan.item_name_snapshot }}</strong></div>
+                    <div><span>数量</span><strong>{{ loan.requested_quantity }} 件</strong></div>
+                    <div><span>借用居民</span><strong>{{ loan.borrower_name }}</strong></div>
+                    <div><span>联系电话</span><strong>{{ loan.phone }}</strong></div>
+                    <div><span>预计归还</span><strong>{{ loan.expected_return_at|local_datetime }}</strong></div>
+                    <div><span>押金</span><strong>{{ loan.deposit_cents_snapshot|money }}</strong></div>
+                </div>
+            </div>
+
+            <div class="success-actions">
+                <a class="btn btn-outline-brand" href="/">继续查看其他工具</a>
+                <a class="btn btn-brand" href="/admin/loans/{{ loan.id }}">查看记录</a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
